@@ -169,6 +169,7 @@ export type CameraPage = Schemas['PageCamera'];
 /** 实时预览：左侧设备列表（不分页，含停用设备）。 */
 export type PreviewChannel = Schemas['PreviewChannel'];
 export type PreviewChannelList = Schemas['PreviewChannelList'];
+export type PlayResult = Schemas['PlayResult'];
 
 /** 系统配置：可改字段落库、只读元数据由后端启动时采集一次。 */
 export type SystemConfig = Schemas['Config'];
@@ -251,6 +252,10 @@ export const api = {
     const q = keyword ? `?keyword=${encodeURIComponent(keyword)}` : '';
     return request<PreviewChannelList>(`/api/v1/preview/cameras${q}`);
   },
+
+  /** 启动摄像机预览：Go 转发 RTSP 给媒体代理，返回浏览器直连的 HLS 地址。 */
+  playCamera: (id: number) =>
+    request<PlayResult>(`/api/v1/cameras/${id}/play`, { method: 'POST' }),
 
   publishEvent: (channel: string, type: string, data: unknown) =>
     request<{ id: string; channel: string }>(

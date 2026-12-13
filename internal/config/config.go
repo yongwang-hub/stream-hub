@@ -46,6 +46,15 @@ type Config struct {
 	CORS          CORS          `yaml:"cors"`
 	Observability Observability `yaml:"observability"`
 	System        System        `yaml:"system"`
+	MediaService  MediaService  `yaml:"media_service"`
+}
+
+// MediaService 是 Go → media-agent 的客户端配置。
+// BaseURL 为空表示未启用外部媒体服务，播放接口会返回 503，不影响其余业务。
+type MediaService struct {
+	BaseURL string   `yaml:"base_url"`
+	Token   string   `yaml:"token"`
+	Timeout Duration `yaml:"timeout"`
 }
 
 // System 是系统配置页里「启动期只读」的元数据：型号/序列号/授权天数。
@@ -157,6 +166,9 @@ func Default() Config {
 			Model:       "STREAM-HUB-1000",
 			Serial:      "SH-2026-0000-0001",
 			LicenseDays: 1090,
+		},
+		MediaService: MediaService{
+			Timeout: Duration(8 * time.Second),
 		},
 	}
 }
@@ -271,6 +283,12 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("STREAM_HUB_INTERNAL_ADDR"); v != "" {
 		cfg.Observability.InternalAddr = v
+	}
+	if v := os.Getenv("STREAM_HUB_MEDIA_SERVICE_BASE_URL"); v != "" {
+		cfg.MediaService.BaseURL = v
+	}
+	if v, ok := os.LookupEnv("STREAM_HUB_MEDIA_SERVICE_TOKEN"); ok {
+		cfg.MediaService.Token = v
 	}
 	if v := os.Getenv("STREAM_HUB_CORS_ORIGINS"); v != "" {
 		parts := strings.Split(v, ",")

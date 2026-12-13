@@ -64,6 +64,14 @@ observability:
   # 可用 STREAM_HUB_INTERNAL_ADDR 覆盖；建议只绑 127.0.0.1。
   internal_addr: "127.0.0.1:9090"
 
+# 外部媒体代理（独立进程）：只负责把 RTSP 等源转成浏览器可播的 HLS 地址，
+# 音视频字节不经过 Go。留空 base_url = 不启用，预览接口返回 503。
+# token 必须与 media-agent/config.yaml 的 server.token 一致。
+media_service:
+  base_url: "http://127.0.0.1:9001"
+  token: "dev-media-token-change-me"
+  timeout: 8s
+
 # 系统配置页的「启动期只读」元数据：进程启动后不再变化，只在启动时读取一次。
 # 产品版本取构建注入的 Version、机器码取网卡/主机名、运行时长取进程启动时刻，均不在此配置。
 system:

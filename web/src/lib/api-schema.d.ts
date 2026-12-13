@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cameras/{id}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 启动摄像机预览并返回播放地址
+         * @description Go 只转发 RTSP 地址给外部媒体代理并返回 play_url；前端直接用该地址播放 HLS，不经过本服务。
+         */
+        post: operations["play-camera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/channels": {
         parameters: {
             query?: never;
@@ -552,6 +572,18 @@ export interface components {
             data?: components["schemas"]["PageChannel"];
             msg: string;
         };
+        EnvelopePlayResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/v1/schemas/EnvelopePlayResult.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            code: number;
+            data?: components["schemas"]["PlayResult"];
+            msg: string;
+        };
         EnvelopePreviewChannelList: {
             /**
              * Format: uri
@@ -718,6 +750,12 @@ export interface components {
             new_password: string;
             /** @description 当前密码 */
             old_password: string;
+        };
+        PlayResult: {
+            play_url: string;
+            provider: string;
+            reused: boolean;
+            stream_id: string;
         };
         PreviewChannel: {
             enabled: boolean;
@@ -973,6 +1011,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnvelopeDeleteResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "play-camera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 摄像机 ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvelopePlayResult"];
                 };
             };
             /** @description Error */

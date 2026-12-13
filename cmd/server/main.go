@@ -23,6 +23,7 @@ import (
 	"stream-hub/internal/httprouter"
 	"stream-hub/internal/identity"
 	"stream-hub/internal/media"
+	"stream-hub/internal/mediaclient"
 	"stream-hub/internal/metrics"
 	"stream-hub/internal/middleware"
 	"stream-hub/internal/obs"
@@ -167,12 +168,22 @@ func buildModules(cfg config.Config, d *dataLayer) *modules {
 	uploads := storage.NewLocal(storage.DefaultDir, storage.DefaultURLPath)
 
 	cameraSvc := camera.NewService(cameraStore)
+	cameraH := camera.NewHandler(cameraSvc)
+	// 外部媒体代理是可选能力：没配 base_url 时其余接口照常工作，只有预览播放返回 503。
+	cameraH.SetMediaClient(mediaclient.New(
+		cfg.MediaService.BaseURL, cfg.MediaService.Token, cfg.MediaService.Timeout.Std(),
+	))
+	if cfg.MediaService.BaseURL != "" {
+		slog.Info("media service enabled", "base_url", cfg.MediaService.BaseURL)
+	} else {
+		slog.Info("media service disabled (media_service.base_url is empty)")
+	}
 
 	return &modules{
 		hub:       hub,
 		metrics:   metricsSvc,
 		media:     media.NewHandler(media.NewService(mediaStore, hub.Publisher())),
-		camera:    camera.NewHandler(cameraSvc),
+		camera:    cameraH,
 		stream:    stream.NewHandler(hub),
 		metricsH:  metrics.NewHandler(metricsSvc),
 		systemCfg: systemconfig.NewHandler(systemconfig.NewService(configStore, sysInfo), uploads),

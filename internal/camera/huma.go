@@ -3,19 +3,25 @@ package camera
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"stream-hub/internal/httpx"
+	"stream-hub/internal/mediaclient"
 	"stream-hub/internal/platform/auth"
 	platformhttp "stream-hub/internal/platform/http"
 )
 
 // Handler 只负责 HTTP ⇄ Service 翻译，全部接口以 Huma code-first 声明。
 type Handler struct {
-	svc *Service
+	svc   *Service
+	media *mediaclient.Client
 }
+
+// SetMediaClient 注入外部媒体代理客户端；nil 表示未启用，播放接口返回 503。
+func (h *Handler) SetMediaClient(c *mediaclient.Client) { h.media = c }
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
@@ -35,6 +41,9 @@ type updateCameraInput struct {
 	Body CameraInput `json:"body"`
 }
 type deleteCameraInput struct {
+	ID int64 `path:"id" doc:"摄像机 ID" minimum:"1"`
+}
+type playCameraInput struct {
 	ID int64 `path:"id" doc:"摄像机 ID" minimum:"1"`
 }
 
@@ -62,6 +71,17 @@ type deleteResult struct {
 }
 type deleteOutput struct {
 	Body httpx.Envelope[deleteResult] `json:"body"`
+}
+
+// PlayResult 返回给前端的播放信息；play_url 是浏览器直连 media-agent 的地址。
+type PlayResult struct {
+	PlayURL  string `json:"play_url"`
+	Provider string `json:"provider"`
+	StreamID string `json:"stream_id"`
+	Reused   bool   `json:"reused"`
+}
+type playOutput struct {
+	Body httpx.Envelope[PlayResult] `json:"body"`
 }
 
 func cameraHumaErr(err error) error {
@@ -130,6 +150,31 @@ func (h *Handler) RegisterHuma(api huma.API) {
 		return &previewOutput{Body: httpx.Envelope[previewChannelList]{
 			Code: httpx.CodeOK, Msg: "ok",
 			Data: previewChannelList{Items: items, Total: len(items)},
+		}}, nil
+	})
+
+	// 预览播放：查库拿 RTSP → 转发给独立媒体代理 → 返回浏览器直连的 HLS 地址。
+	// 音视频字节不经过 Go；未配置 media_service.base_url 时返回 503。
+	huma.Register(api, huma.Operation{
+		OperationID: "play-camera", Method: http.MethodPost, Path: "/cameras/{id}/play",
+		Summary:     "启动摄像机预览并返回播放地址",
+		Description: "Go 只转发 RTSP 地址给外部媒体代理并返回 play_url；前端直接用该地址播放 HLS，不经过本服务。",
+		Tags:        []string{"Preview"}, Security: platformhttp.BearerSecurity(),
+	}, func(ctx context.Context, in *playCameraInput) (*playOutput, error) {
+		if h.media == nil {
+			return nil, huma.Error503ServiceUnavailable("media service is not configured (media_service.base_url is empty)")
+		}
+		c, err := h.svc.Get(ctx, in.ID)
+		if err != nil {
+			return nil, cameraHumaErr(err)
+		}
+		res, err := h.media.Start(ctx, in.ID, c.RTSPURL)
+		if err != nil {
+			return nil, huma.Error502BadGateway(fmt.Sprintf("start stream failed: %v", err))
+		}
+		return &playOutput{Body: httpx.Envelope[PlayResult]{
+			Code: httpx.CodeOK, Msg: "ok",
+			Data: PlayResult{PlayURL: res.PlayURL, Provider: res.Provider, StreamID: res.StreamID, Reused: res.Reused},
 		}}, nil
 	})
 
