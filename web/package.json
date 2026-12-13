@@ -17,6 +17,7 @@
     "openapi": "pnpm openapi:spec && pnpm openapi:types"
   },
   "dependencies": {
+    "hls.js": "^1.6.15",
     "svelte": "^5.0.0"
   },
   "devDependencies": {

@@ -1,0 +1,56 @@
+# media-agent 服务配置。所有路径都相对于本配置文件所在目录，也可用绝对路径。
+# 启动：cargo run --release -- --config config.yaml（默认就是 config.yaml）
+
+server:
+  addr: "127.0.0.1:9001"
+  # Go ↔ media-agent 共享密钥；Go 侧 config.yaml 的 media_service.token 必须一致。
+  # 留空 = 不校验（仅限本地调试，生产务必填写）。
+  token: "dev-media-token-change-me"
+
+# ffmpeg 可执行文件位置。你把 ffmpeg.exe 拷到 vendor/ffmpeg/bin/ 即可（Windows）。
+# Linux/macOS 可写 "ffmpeg"（走 PATH）或绝对路径 "/usr/bin/ffmpeg"。
+ffmpeg_bin: "./vendor/ffmpeg/bin/ffmpeg.exe"
+
+# HLS 切片落盘目录；自动创建。服务会把 /hls/* 映射到这个目录供浏览器访问。
+hls_root: "./hls"
+
+# 对外播放地址前缀：必须能被浏览器访问到（Go 服务只把 play_url 转给前端，不代理媒体字节）。
+# 本机测试用 127.0.0.1:9001；部署到别的机器要改成那台机器的地址。
+public_base_url: "http://127.0.0.1:9001"
+
+# 流管理
+stream:
+  # 同一路流超过该时间没有收到 /streams/{id} 访问就自动停止（秒）；0 = 不自动停。
+  idle_timeout_secs: 300
+  # 最多同时运行多少路流；0 = 不限。
+  max_streams: 16
+  # 停止流时等待进程退出的最长时间（秒）。
+  stop_timeout_secs: 5
+
+# 可插拔拉流方式：新增方式 = 加一个 Provider 实现 + 在这里注册。
+# type 可选：rtsp（已实现）| hikvision_isapi / dahua_sdk（预留，未实现时 start 会返回错误）
+providers:
+  rtsp:
+    type: rtsp
+    enabled: true
+    # 默认 RTSP 传输方式：tcp（推荐，穿透性好）| udp
+    transport: tcp
+    # 连接/读写超时（秒）
+    rw_timeout_secs: 5
+    # 切片长度（秒）：越短延迟越低、请求越频繁
+    segment_secs: 2
+    # m3u8 保留最近几片；配合 delete_segments 自动清理旧 ts
+    playlist_size: 3
+    # true = -c copy（零转码、几乎不占 CPU；要求源是 H.264/AAC）
+    # false = -c:v libx264 -c:a aac（兼容性最好但吃 CPU）
+    copy_codec: true
+
+  # 后期接海康 ISAPI：把 enabled 改 true 并实现 HikvisionProvider 后生效
+  hikvision_isapi:
+    type: hikvision_isapi
+    enabled: false
+
+  # 后期接大华 SDK：同上
+  dahua_sdk:
+    type: dahua_sdk
+    enabled: false

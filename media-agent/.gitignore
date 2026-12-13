@@ -1,0 +1,4 @@
+/target/
+/hls/
+/vendor/ffmpeg/bin/*
+!/vendor/ffmpeg/bin/.gitkeep

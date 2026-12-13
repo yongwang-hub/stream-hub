@@ -2,11 +2,11 @@
   // 实时预览：左侧本地设备列表 + 右侧分屏播放区。
   // 布局照公司 Vue 的 apps/zhzxpt/src/views/live-preview：
   //   左：搜索 + 设备列表 + 底部「显示方式」；右：分屏网格 + 底部工具栏。
-  // 播放链路尚未接入：浏览器不能直连 RTSP，这里先只做「摆放设备 / 分屏 / 全屏」，
-  // 窗口里显示占位信息，流媒体网关接上后再填 <video>。
+  // 播放链路：双击设备 → Go /cameras/{id}/play → 独立媒体代理返回 HLS 地址 → 窗口内 <video>。
   import { onMount } from 'svelte';
   import { api, type PreviewChannel } from '../api';
   import Button from '../ui/Button.svelte';
+  import HlsPlayer from '../ui/HlsPlayer.svelte';
   import Icon from '../ui/Icon.svelte';
   import { inputClass } from '../ui/classes';
   import { toast } from '../ui/toast.svelte';
@@ -43,6 +43,10 @@
   const mode = $derived(SPLITS[split]);
   let slots = $state<(PreviewChannel | null)[]>([null, null, null, null]);
   let selected = $state(0);
+  // 每个窗口的播放地址 / 加载中 / 错误提示，按窗口下标索引。
+  let playUrls = $state<Record<number, string>>({});
+  let playLoading = $state<Record<number, boolean>>({});
+  let playErrors = $state<Record<number, string>>({});
 
   const filtered = $derived.by(() => {
     const kw = keyword.trim().toLowerCase();
@@ -98,22 +102,43 @@
     split = next;
   }
 
-  // 双击设备 → 放进当前选中的窗口（替换该窗口原有画面）
-  function assign(channel: PreviewChannel): void {
+  // 双击设备 → 放进当前选中的窗口，并向 Go 请求播放地址（替换该窗口原有画面）
+  async function assign(channel: PreviewChannel): Promise<void> {
     if (!channel.enabled) {
       toast.error('设备已停用，请先在「设备管理 → 摄像机管理」中启用');
       return;
     }
     const index = selected;
     slots = slots.map((cur, i) => (i === index ? channel : cur));
+    delete playUrls[index];
+    delete playErrors[index];
+    playLoading[index] = true;
+    try {
+      const result = await api.playCamera(channel.id);
+      // 请求期间用户可能已经把别的设备放进这个窗口，避免旧响应覆盖新画面。
+      if (slots[index]?.id !== channel.id) return;
+      playUrls[index] = result.play_url;
+    } catch (err) {
+      if (slots[index]?.id !== channel.id) return;
+      playErrors[index] = describe(err);
+      toast.error(describe(err));
+    } finally {
+      playLoading[index] = false;
+    }
   }
 
   function clearSlot(index: number): void {
     slots = slots.map((cur, i) => (i === index ? null : cur));
+    delete playUrls[index];
+    delete playErrors[index];
+    playLoading[index] = false;
   }
 
   function clearAll(): void {
     slots = slots.map(() => null);
+    playUrls = {};
+    playErrors = {};
+    playLoading = {};
   }
 
   // 全屏只针对右侧播放区
@@ -246,11 +271,19 @@
               >
                 关闭
               </button>
-              <div class="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-                <Icon name="camera" size={26} class="text-slate-300" />
-                <span class="max-w-full truncate text-sm text-slate-600">{channel.name}</span>
-                <span class="line-clamp-2 text-[11px] text-slate-400">画面暂未接入</span>
-              </div>
+              {#if playUrls[index]}
+                <HlsPlayer src={playUrls[index]} />
+              {:else}
+                <div class="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
+                  <Icon name="camera" size={26} class="text-slate-300" />
+                  <span class="max-w-full truncate text-sm text-slate-600">{channel.name}</span>
+                  <span class="line-clamp-2 text-[11px] text-slate-400">
+                    {playLoading[index]
+                      ? '正在启动拉流…'
+                      : (playErrors[index] ?? '双击左侧设备开始预览')}
+                  </span>
+                </div>
+              {/if}
               <div
                 class="absolute inset-x-0 bottom-0 z-10 truncate bg-white/60 px-2 py-1 text-[11px] text-slate-600"
               >
