@@ -28,13 +28,26 @@
 ```powershell
 cd d:\projects\go\stream-hub
 
-go run ./cmd/server                          # 自动建 stream-hub.db、跑 0001~0003 迁移、seed 管理员
+go run ./cmd/server                          # 自动建 stream-hub.db、跑 0001~0004 迁移、seed 管理员
 # 或：make build && .\bin\stream-hub.exe
 # 只跑迁移不启服务：make migrate
 
 go vet ./...
 go test ./... -count=1
 ```
+
+实时预览需要一个独立的媒体代理进程（Rust，与 Go 主服务完全隔离，Go 仍可 `CGO_ENABLED=0` 交叉编译）：
+
+```powershell
+# 1) 把 ffmpeg.exe 放到 media-agent/vendor/ffmpeg/bin/ffmpeg.exe
+#    （Windows 用 gyan.dev full build 的 exe 即可，单个文件；Linux 可写 "ffmpeg" 走 PATH）
+# 2) 启动媒体代理（配置在 media-agent/config.yaml：端口 / token / HLS 目录 / 可插拔 Provider）
+cd media-agent
+cargo run --release
+# 3) 另开终端起 Go 服务；config/config.yaml 的 media_service.base_url/token 要与媒体代理一致
+```
+
+`media-agent/config.yaml` 里 `providers` 用 `type` 注册拉流方式：目前实现 `rtsp`（ffmpeg CLI → HLS 切片），海康/大华 SDK 以后加一个 Provider 实现即可，Go 侧与前端不用改。HLS 切片落在 `hls_root`（默认 `media-agent/hls/`，自动清理旧片段），浏览器通过 `public_base_url` 直连，音视频字节不经过 Go。
 
 启动后：
 
@@ -88,32 +101,56 @@ pnpm openapi      # 导出 spec（调 cmd/openapi）+ 生成 src/lib/api-schema.
 
 ---
 
-## 发布包（多平台 exe + 独立 dist）
+## 发布包（两个程序分别打包）
 
-前端以独立 `dist` 目录形式与 exe 一同分发（**不编进二进制**）：一个 exe 同时提供 API 与 SSE，页面由磁盘上的 `dist/` 同源托管，改前端只需替换 `dist/` 目录、无需重编 exe。
+一键命令会打出**两个发布包**：Go 管理面 + Rust 媒体面，先按平台分一层目录、再放各程序包（同版本号+日期，一眼看出是同一批）。前端以独立 `dist` 目录分发（**不编进二进制**），改前端只需替换 `dist/`、无需重编 exe。
 
 ```powershell
-pnpm build:win            # Windows/amd64
-pnpm build:amd64         # Linux/amd64
-pnpm build:arm64         # Linux/arm64
-pnpm build:all           # 三种一次性产出（前端只构建一次）
+pnpm build:win            # Windows/amd64：Go 包 + Rust 包（一条命令）
+pnpm build:amd64         # Linux/amd64：只出 Go 包，Rust 跳过
+pnpm build:arm64         # Linux/arm64：只出 Go 包，Rust 跳过
+pnpm build:all           # 三种平台一次性产出（前端只构建一次）
+pnpm build:server        # 只打 Go 包
+pnpm build:media         # 只打 Rust 包（Windows）
+# 等价 Makefile 入口：make pkg / make pkg-server / make pkg-media
 ```
 
-脚本依次做：`pnpm -C web build` → `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w"`（按目标设 `GOOS/GOARCH`）→ 把二进制、`web/dist/*`（`dist/`）、`config/config.yaml` 一并放进 **`package/stream-hub-<tag>-<version>.<YYMMDD>/`**（每平台一个独立目录，直接压缩即可分发）。版本号默认读根 `package.json` 的 `version` 字段（改这里即可），**目录名统一自动加 V 前缀**（如 `0.1.0`→`V0.1.0`）；`--version=X.Y.Z` 可临时覆盖（同样加 V）；日期取 `YYMMDD`。
+**Rust 打包规则**：Go 全平台可交叉编译（`CGO_ENABLED=0`）；Rust 媒体代理只在 Windows 目标打包，Linux 目标由脚本自动跳过并提示到对应平台本机构建（`cargo build --release`）。
+
+脚本做：`pnpm -C web build` → Go 包（二进制 + `dist/` + `config/config.yaml`）→ Rust 包（`cargo build --release` 的 exe + `config.yaml` + `vendor/ffmpeg/bin/` + `hls/`）。版本号默认读根 `package.json` 的 `version`（自动加 V 前缀）；`--version=X.Y.Z` 覆盖；日期 `YYMMDD`。
 
 ```
 package/
-├── stream-hub-windows-amd64-0.1.0.261113/
-│   ├── stream-hub.exe        # API + SSE（前端不在此）
-│   ├── dist/                 # 前端构建产物，必须与 exe 同级
-│   │   ├── index.html
-│   │   └── assets/*.js *.css
-│   └── config/config.yaml    # -config 默认相对当前目录读取
-├── stream-hub-linux-amd64-0.1.0.261113/
-└── stream-hub-linux-arm64-0.1.0.261113/
+├── windows-amd64/                          # ← 先按平台分一层
+│   ├── stream-hub-V1.0.0.261213/           # Go 管理面
+│   │   ├── stream-hub.exe
+│   │   ├── dist/                           # 前端产物，必须与 exe 同级
+│   │   └── config/config.yaml
+│   └── media-agent-V1.0.0.261213/          # Rust 媒体面
+│       ├── media-agent.exe
+│       ├── config.yaml                     # token 必须与 Go 包 config 里的 media_service.token 一致
+│       ├── vendor/ffmpeg/bin/
+│       │   └── ffmpeg.exe                  # 打包脚本检测到源文件就自动拷入；缺了会警告
+│       └── hls/                            # 运行期生成的 HLS 切片（可清空）
+├── linux-amd64/                            # 只有 Go 包（Rust 跳过）
+│   └── stream-hub-V1.0.0.261213/
+└── linux-arm64/
+    └── stream-hub-V1.0.0.261213/
 ```
 
-运行：`cd package; .\stream-hub.exe` → `http://127.0.0.1:8080`。`dist/` 必须与 exe 保持同级；也可用环境变量 `STREAM_HUB_WEB_DIR` 指向其它位置。生产部署用环境变量注入 `STREAM_HUB_AUTH_SECRET`，并设 `STREAM_HUB_ENV=production`（会拒绝 dev 密钥与调试路由）；首登后立即改掉 `admin/admin`。
+运行两个进程（同一台机器）：
+
+```powershell
+cd package\windows-amd64\media-agent-V1.0.0.261213
+# 若打包时提示缺 ffmpeg：把 ffmpeg.exe 手动拷到 vendor\ffmpeg\bin\
+.\media-agent.exe                   # 媒体代理，监听 9001
+
+# 另开终端
+cd package\windows-amd64\stream-hub-V1.0.0.261213
+.\stream-hub.exe                    # 管理面，监听 8080 → http://127.0.0.1:8080
+```
+
+生产部署用环境变量注入 `STREAM_HUB_AUTH_SECRET`，并设 `STREAM_HUB_ENV=production`（拒绝 dev 密钥与调试路由）；首登后立即改掉 `admin/admin`。分两台机器部署时，手改 Go 包 `config/config.yaml` 的 `media_service.base_url` 和 Rust 包 `config.yaml` 的 `public_base_url` 为实际地址，并保持两边 `token` 一致。
 
 > `web/dist` 只是 Vite 的输出中间产物；真正被分发的是 `package/dist/`。前端无路由，因此静态只挂 `GET /{$}` 与 `GET /assets/`，API 404 仍是 JSON 信封、不会被吞成 HTML；`dist/` 缺失时页面请求返回 404。
 
@@ -204,7 +241,8 @@ stream-hub/
 - 选型：**Svelte 5 + Vite + TypeScript** 纯 SPA（最轻量/最现代/运行时开销最低），备选 SolidJS；pnpm 10 + Biome + Vitest，不用 SvelteKit（无需 SSR）、不用 cargo（那是 Rust 生态）。
 - [x] 工程配置、`vite.config.ts` 代理、`api.ts` 信封客户端、`sse.ts` 事件流客户端（含单元测试）
 - [x] 登录 / 首登强制改密页、频道列表（CRUD + 状态切换）、实时事件面板、probe 按钮、连接状态灯、监控、用户 / 角色管理、系统配置页
-- [x] 设备管理 → 摄像机管理（仅设备名称 + RTSP 流地址 + 启用三项，增删改查、搜索、分页、启停开关）
+- [x] 设备管理 → 摄像机管理（设备名称 + RTSP 流地址 + 启用，增删改查、搜索、分页、启停开关）
+- [x] 实时预览播放链路：`media-agent/`（Rust 独立进程，可插拔 Provider）把 RTSP 转成 HLS，Go 只转发控制指令与 `play_url`，前端懒加载 hls.js 播放；海康/大华 SDK 以后作为新 Provider 接入，不进 Go 主进程
 - [x] `pnpm build / check / lint / test` 全绿，前后端联调（含 SSE 经 Vite 代理透传）通过
 - 后续完善：播放器（`hls.js` 懒加载）、指标面板、路由拆分、多标签页共享单条 SSE（`BroadcastChannel`）
 - 只依赖本文档列出的 API 契约，与后端阶段 3 并行推进。
@@ -246,6 +284,7 @@ stream-hub/
 | `GET /api/v1/cameras/{id}` | 登录态 | 摄像机详情 |
 | `PUT /api/v1/cameras/{id}` | `camera:manage` | 修改摄像机（局部更新） |
 | `DELETE /api/v1/cameras/{id}` | `camera:manage` | 删除摄像机 |
+| `POST /api/v1/cameras/{id}/play` | 登录态 | 启动预览：转发 RTSP 给独立媒体代理，返回 `{play_url,provider,stream_id,reused}`；未配 `media_service.base_url` 时 503 |
 | `GET /api/v1/channels` | 登录态 | 频道列表（分页） |
 | `POST /api/v1/channels` | `channel:manage` | `{slug,name,source_url}` → 频道 |
 | `GET /api/v1/channels/{id}` | 登录态 | 单频道 |
@@ -281,7 +320,7 @@ stream-hub/
 - `pnpm build`、`pnpm check`（0 error / 0 warning）、`pnpm lint`、`pnpm test` 全绿（体积与用例数以实际输出为准）。
 - 联调：`http://localhost:5173/` 返回 200；经 Vite proxy 的 `/healthz`、无 token `GET /api/v1/channels` → 401、`login → 改密 → 创建频道` 全通。
 - SSE 经 Vite proxy 立即收到 `retry: 3000` 并实时收到 `channel.created`（证明代理不缓冲长连接）。
-- **独立 dist 发布包**：`pnpm build:all`（或 `build:win` / `build:amd64` / `build:arm64` 分别出单平台）产出 `package/` 下三个独立目录（各含 `stream-hub(.exe)` + `dist/` + `config/`，目录名带版本与日期）—— Windows/amd64 独立启动后 `/` 返回页面、`/assets/*.js` 200、`/healthz` 正常、未知 API 路径仍 404 JSON、SSE GET 立即收到 `retry: 3000`；改前端只需替换对应目录里的 `dist/` 无需重编 exe。
+- **独立 dist 发布包**：`pnpm build:all`（或 `build:win` / `build:amd64` / `build:arm64` 分别出单平台）在 `package/<平台>/` 下产出 `stream-hub-<版本>.<日期>/`（含 `stream-hub(.exe)` + `dist/` + `config/`；Windows 目标还多一个 `media-agent-<版本>.<日期>/`）—— Windows/amd64 独立启动后 `/` 返回页面、`/assets/*.js` 200、`/healthz` 正常、未知 API 路径仍 404 JSON、SSE GET 立即收到 `retry: 3000`；改前端只需替换对应目录里的 `dist/` 无需重编 exe。
 
 ---
 
