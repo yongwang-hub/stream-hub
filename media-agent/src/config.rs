@@ -65,8 +65,8 @@ pub struct ProviderConfig {
     // RTSP provider 的参数；其它 provider 可复用这些字段或以后扩展。
     #[serde(default = "default_transport")]
     pub transport: String,
-    #[serde(default = "default_rw_timeout")]
-    pub rw_timeout_secs: u64,
+    #[serde(default = "default_timeout", alias = "rw_timeout_secs")]
+    pub timeout_secs: u64,
     #[serde(default = "default_segment")]
     pub segment_secs: u64,
     #[serde(default = "default_playlist_size")]
@@ -78,7 +78,7 @@ pub struct ProviderConfig {
 fn default_transport() -> String {
     "tcp".to_string()
 }
-fn default_rw_timeout() -> u64 {
+fn default_timeout() -> u64 {
     5
 }
 fn default_segment() -> u64 {

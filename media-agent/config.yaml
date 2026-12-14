@@ -35,8 +35,8 @@ providers:
     enabled: true
     # 默认 RTSP 传输方式：tcp（推荐，穿透性好）| udp
     transport: tcp
-    # 连接/读写超时（秒）
-    rw_timeout_secs: 5
+    # RTSP socket I/O 超时（秒）；映射到 ffmpeg 的 -timeout（微秒，RTSP demuxer 选项）
+    timeout_secs: 5
     # 切片长度（秒）：越短延迟越低、请求越频繁
     segment_secs: 2
     # m3u8 保留最近几片；配合 delete_segments 自动清理旧 ts

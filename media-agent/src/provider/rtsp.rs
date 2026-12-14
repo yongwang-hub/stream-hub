@@ -50,10 +50,15 @@ impl StreamProvider for RtspProvider {
             "-loglevel".into(),
             "warning".into(),
             "-nostdin".into(),
+            // 部分 IPC 的 RTSP 源时间戳不连续（实测本机海康），重新生成 PTS 避免切片时报 Non-monotonic DTS。
+            "-fflags".into(),
+            "+genpts".into(),
             "-rtsp_transport".into(),
             cfg.transport.clone(),
-            "-rw_timeout".into(),
-            (cfg.rw_timeout_secs * 1_000_000).to_string(),
+            // RTSP demuxer 的 socket I/O 超时（微秒）。用 -timeout 而不是 -rw_timeout：
+            // 后者只在部分 full build 的 AVFormat 通用选项里存在，gyan.dev essentials build 不认。
+            "-timeout".into(),
+            (cfg.timeout_secs * 1_000_000).to_string(),
             "-i".into(),
             url.to_string(),
         ];
