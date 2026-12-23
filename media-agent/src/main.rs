@@ -16,6 +16,8 @@ use crate::provider::build_registry;
 #[tokio::main]
 async fn main() -> Result<(), String> {
     tracing_subscriber::fmt()
+        // Windows 传统控制台不解析 ANSI 颜色转义码，会打印成一堆方框/乱码，这里统一关闭。
+        .with_ansi(false)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "media_agent=info".into()),
@@ -37,6 +39,13 @@ async fn main() -> Result<(), String> {
         .unwrap_or_else(|| std::path::Path::new("."))
         .canonicalize()
         .map_err(|e| format!("resolve config dir: {e}"))?;
+    // Windows 上 canonicalize 会返回 \\?\D:\... 这种扩展路径，日志里不好看，
+    // 去掉前缀（普通路径形式同样可被 Windows API 与 ffmpeg 正常识别）。
+    #[cfg(windows)]
+    let base_dir = {
+        let s = base_dir.to_string_lossy();
+        PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+    };
 
     let mut cfg = config::load(&config_path)?;
     // 所有路径统一转成绝对路径，后面无论工作目录怎么变都不会找错 ffmpeg / hls。

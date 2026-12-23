@@ -94,11 +94,16 @@ fn default_copy_codec() -> bool {
 /// 相对路径按配置文件所在目录解析，避免换启动目录就找不到 ffmpeg / hls。
 pub fn resolve(base: &Path, value: &str) -> PathBuf {
     let p = PathBuf::from(value);
-    if p.is_absolute() {
-        p
-    } else {
-        base.join(p)
+    let joined = if p.is_absolute() { p } else { base.join(p) };
+    // 规整 "./"、".." 等冗余片段，日志里的路径更干净（不要求路径已存在）。
+    let mut clean = PathBuf::new();
+    for comp in joined.components() {
+        match comp {
+            std::path::Component::CurDir => {}
+            other => clean.push(other.as_os_str()),
+        }
     }
+    clean
 }
 
 pub fn load(path: &Path) -> Result<Config, String> {

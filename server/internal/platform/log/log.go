@@ -1,5 +1,5 @@
 // Package log 统一日志装配：业务代码只面向标准库 slog，
-// 由这里按环境选择 Handler——开发彩色人读、生产 JSON 给采集系统。
+// 由这里按环境选择 Handler——开发人读、生产 JSON 给采集系统。
 //
 // 所有日志自动注入 request_id（由调用方提供提取函数），业务代码不必逐处手写，
 // 也不必把 ID 透传进每一层函数。Handler 切换不影响任何调用点。
@@ -22,7 +22,7 @@ type RequestIDFunc func(context.Context) string
 
 // Options 是日志装配参数。
 type Options struct {
-	Format    string        // text（彩色人读）| plain（无色人读）| json（机器采集）
+	Format    string        // text（人读，无 ANSI 颜色）| plain（同 text）| json（机器采集）
 	Level     slog.Level    // 最低级别
 	Writer    io.Writer     // 输出目标；nil 表示 os.Stdout
 	RequestID RequestIDFunc // 可选：从 context 注入 request_id
@@ -43,6 +43,8 @@ func New(o Options) *slog.Logger {
 			Level:  o.Level,
 			Logger: &zl,
 		}.NewZerologHandler()
+	// Windows 传统控制台不解析 ANSI 颜色转义码（会显示成一堆空格/方框），
+	// 统一关闭颜色；需要彩色可自行在支持 VT 的终端或日志采集侧处理。
 	case "plain":
 		base = tint.NewHandler(w, &tint.Options{
 			Level:      o.Level,
@@ -53,6 +55,7 @@ func New(o Options) *slog.Logger {
 		base = tint.NewHandler(w, &tint.Options{
 			Level:      o.Level,
 			TimeFormat: "15:04:05.000",
+			NoColor:    true,
 		})
 	}
 

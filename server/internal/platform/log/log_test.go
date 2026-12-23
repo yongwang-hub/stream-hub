@@ -68,6 +68,20 @@ func TestFormats(t *testing.T) {
 	}
 }
 
+func TestTextFormatsHaveNoANSI(t *testing.T) {
+	for _, format := range []string{"text", "plain", ""} {
+		var buf bytes.Buffer
+		l := New(Options{Format: format, Level: slog.LevelDebug, Writer: &buf})
+		l.Debug("debug")
+		l.Info("info")
+		l.Warn("warn")
+		l.Error("error")
+		if got := buf.String(); strings.Contains(got, "\x1b[") {
+			t.Errorf("format %q emitted ANSI escape codes: %q", format, got)
+		}
+	}
+}
+
 func TestParseLevel(t *testing.T) {
 	cases := map[string]slog.Level{
 		"debug": slog.LevelDebug,

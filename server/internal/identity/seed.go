@@ -60,7 +60,7 @@ func Seed(dbs *sql.DB, d db.Dialect) error {
 		if err != nil {
 			return err
 		}
-		slog.Warn("seeded admin account — default credentials admin/admin (change it on first login)",
+		slog.Warn("seeded admin account - default credentials admin/admin (change it on first login)",
 			"username", DefaultAdminUsername, "initial_password", password)
 	} else if err != nil {
 		return fmt.Errorf("lookup admin user: %w", err)
