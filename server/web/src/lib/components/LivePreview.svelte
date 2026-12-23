@@ -257,13 +257,15 @@
             onclick={() => (selected = index)}
           >
             {#if channel}
-              <span
-                class="pointer-events-none absolute left-2 top-1.5 z-10 font-mono text-[11px] text-slate-500"
-                >{now}</span
+              <div
+                class="pointer-events-none absolute left-2 top-1.5 z-10 flex max-w-[70%] items-center gap-2 font-mono text-[11px] text-slate-500"
               >
+                <span class="shrink-0">{now}</span>
+                <span class="truncate">{displayMode === 'name' ? channel.name : channel.rtsp_url}</span>
+              </div>
               <button
                 type="button"
-                class="absolute right-2 top-1.5 z-10 rounded px-1.5 text-[11px] text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-600"
+                class="absolute right-2 top-1.5 z-10 rounded bg-black/25 px-2 py-0.5 text-[11px] text-white transition-colors hover:bg-black/45"
                 onclick={(event) => {
                   event.stopPropagation();
                   clearSlot(index);
@@ -272,7 +274,7 @@
                 关闭
               </button>
               {#if playUrls[index]}
-                <HlsPlayer src={playUrls[index]} />
+                <HlsPlayer src={playUrls[index]} name={channel.name} />
               {:else}
                 <div class="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
                   <Icon name="camera" size={26} class="text-slate-300" />
@@ -284,11 +286,6 @@
                   </span>
                 </div>
               {/if}
-              <div
-                class="absolute inset-x-0 bottom-0 z-10 truncate bg-white/60 px-2 py-1 text-[11px] text-slate-600"
-              >
-                {displayMode === 'name' ? channel.name : channel.rtsp_url}
-              </div>
             {:else}
               <div
                 class="flex h-full items-center justify-center px-3 text-center text-xs text-slate-400/80"
