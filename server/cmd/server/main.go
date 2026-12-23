@@ -360,10 +360,7 @@ func printBanner(businessAddr, internalAddr, version string, authEnabled bool) {
 	}
 	base := fmt.Sprintf("http://127.0.0.1:%s", port)
 
-	webDir := "dist"
-	if v := os.Getenv("STREAM_HUB_WEB_DIR"); v != "" {
-		webDir = v
-	}
+	webDir := webui.ResolveDir()
 	frontendLine := fmt.Sprintf("  frontend : %s/", webDir)
 	if _, err := os.Stat(filepath.Join(webDir, "index.html")); err != nil {
 		frontendLine = fmt.Sprintf("  [WARN] frontend not found: %s/index.html missing, \"/\" will 404 (use Vite dev server, or place build output in %s/)", webDir, webDir)
