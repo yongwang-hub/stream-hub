@@ -41,23 +41,24 @@ migrate:
 smoke: build
 	curl -fsS http://127.0.0.1:8080/healthz
 
-# clean：清理编译产物（删除本地二进制 bin/ 和发布包目录 package/）
+# clean：清理编译产物（删除本地二进制 bin/ 与工作区根 package/ 下的 Go 发布包，不动 media-agent 的包）
 clean:
 	rm -f $(BINARY)
-	rm -rf package/
+	rm -rf ../package/*/stream-hub-*
 
 # frontend：确保前端产物 web/dist 存在；不存在时自动用 pnpm 构建（需要 pnpm 已安装）
 frontend:
 	@test -d web/dist || pnpm -C web build
 
 # build-pkg：交叉编译并打包成与 build.mjs 一致的发布目录（内部目标，一般不直接调用）
-#   产物：package/stream-hub-linux-<arch>-<V版本>.<日期>/  （内含二进制 stream-hub + dist/ 前端）
+#   产物：../package/linux-<arch>/stream-hub-<V版本>.<日期>/（二进制 + dist/ + config/）
 #   用法见下方的 amd64 / arm64 / all
 build-pkg: frontend
-	@mkdir -p package/stream-hub-linux-$(ARCH)-$(VERSION).$(DATE)
-	GOOS=$(GOOS) GOARCH=$(GOARCH) go build -trimpath -ldflags "-s -w -X main.Version=$(VERSION)" -o package/stream-hub-linux-$(ARCH)-$(VERSION).$(DATE)/stream-hub ./cmd/server
-	cp -r web/dist package/stream-hub-linux-$(ARCH)-$(VERSION).$(DATE)/dist
-	@echo "built: package/stream-hub-linux-$(ARCH)-$(VERSION).$(DATE)/"
+	@mkdir -p ../package/linux-$(ARCH)/stream-hub-$(VERSION).$(DATE)/config
+	GOOS=$(GOOS) GOARCH=$(GOARCH) go build -trimpath -ldflags "-s -w -X main.Version=$(VERSION)" -o ../package/linux-$(ARCH)/stream-hub-$(VERSION).$(DATE)/stream-hub ./cmd/server
+	cp -r web/dist ../package/linux-$(ARCH)/stream-hub-$(VERSION).$(DATE)/dist
+	cp config/config.yaml ../package/linux-$(ARCH)/stream-hub-$(VERSION).$(DATE)/config/config.yaml
+	@echo "built: ../package/linux-$(ARCH)/stream-hub-$(VERSION).$(DATE)/"
 
 # amd64：出 linux/amd64 平台的发布包
 amd64:

@@ -1,5 +1,5 @@
 // One-command build（Go 管理面）：前端 -> dist -> Go 二进制 -> config。
-// 产物：package/<tag>/stream-hub-<version>.<YYMMDD>/（含 stream-hub(.exe)、dist/、config/config.yaml）
+// 产物：../package/<tag>/stream-hub-<version>.<YYMMDD>/（含 stream-hub(.exe)、dist/、config/config.yaml）
 // Flags: --win (Windows/amd64，默认), --amd64 (Linux/amd64), --arm64 (Linux/arm64)
 //   --version=X.Y.Z 覆盖版本（自动加 V）  --skip-build 跳过前端构建
 // 媒体代理是独立程序，在 ../media-agent/ 单独构建与打包，本脚本不碰 Rust。
@@ -29,7 +29,7 @@ const GOOS = hasAmd || hasArm ? 'linux' : 'windows';
 const GOARCH = hasArm ? 'arm64' : 'amd64';
 const tag = `${GOOS}-${GOARCH}`;
 const ext = GOOS === 'windows' ? '.exe' : '';
-const dir = `package/${tag}/stream-hub-${version}.${yymmdd}`;
+const dir = `../package/${tag}/stream-hub-${version}.${yymmdd}`;
 const binName = `stream-hub${ext}`;
 
 let step = 0;

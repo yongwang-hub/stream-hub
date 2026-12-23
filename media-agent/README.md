@@ -17,7 +17,7 @@ cargo run --release
 ## 打包
 
 ```powershell
-pnpm build:win        # → package/windows-amd64/media-agent-<版本>.<日期>/
+pnpm build:win        # → ../package/windows-amd64/media-agent-<版本>.<日期>/
 # 或：node scripts/build.mjs
 ```
 

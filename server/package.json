@@ -4,9 +4,6 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:build": "node scripts/dev.mjs --build-only",
-    "dev:web": "pnpm -C web dev",
-    "dev:server": "go run ./cmd/server",
     "build:win": "node scripts/build.mjs --win",
     "build:amd64": "node scripts/build.mjs --amd64",
     "build:arm64": "node scripts/build.mjs --arm64",

@@ -113,29 +113,29 @@ pnpm build:all           # 三种平台一次性产出（前端只构建一次�
 # 等价 Makefile 入口：make pkg
 ```
 
-脚本做：`pnpm -C web build` → `package/<平台>/stream-hub-<版本>.<日期>/`（含 `stream-hub(.exe)` + `dist/` + `config/config.yaml`）。版本号默认读 `server/package.json` 的 `version`（自动加 V 前缀）；`--version=X.Y.Z` 覆盖；日期 `YYMMDD`。
+脚本做：`pnpm -C web build` → `../package/<平台>/stream-hub-<版本>.<日期>/`（含 `stream-hub(.exe)` + `dist/` + `config/config.yaml`）。版本号默认读 `server/package.json` 的 `version`（自动加 V 前缀）；`--version=X.Y.Z` 覆盖；日期 `YYMMDD`。
 
-媒体代理单独打包（详见 `../media-agent/README.md`）：
+媒体代理单独打包（详见 `../media-agent/README.md`），产物同样落在工作区根 `package/<平台>/`：
 
 ```powershell
 cd ..\media-agent
-pnpm build:win            # → package/windows-amd64/media-agent-<版本>.<日期>/
+pnpm build:win            # → ../package/windows-amd64/media-agent-<版本>.<日期>/
 ```
 
 运行两个进程（同一台机器）：
 
 ```powershell
-cd ..\media-agent\package\windows-amd64\media-agent-V1.0.0.<日期>
+cd ..\package\windows-amd64\media-agent-V1.0.0.<日期>
 .\media-agent.exe                   # 媒体代理，监听 9001
 
 # 另开终端
-cd package\windows-amd64\stream-hub-V1.0.0.<日期>
+cd ..\package\windows-amd64\stream-hub-V1.0.0.<日期>
 .\stream-hub.exe                    # 管理面，监听 8080 → http://127.0.0.1:8080
 ```
 
 生产部署用环境变量注入 `STREAM_HUB_AUTH_SECRET`，并设 `STREAM_HUB_ENV=production`（拒绝 dev 密钥与调试路由）；首登后立即改掉 `admin/admin`。分两台机器部署时，手改 Go 包 `config/config.yaml` 的 `media_service.base_url` 和媒体代理 `config.yaml` 的 `public_base_url` 为实际地址，并保持两边 `token` 一致。
 
-> `web/dist` 只是 Vite 的输出中间产物；真正被分发的是 `package/dist/`。前端无路由，因此静态只挂 `GET /{$}` 与 `GET /assets/`，API 404 仍是 JSON 信封、不会被吞成 HTML；`dist/` 缺失时页面请求返回 404。
+> `web/dist` 只是 Vite 的输出中间产物；真正被分发的是发布包里的 `dist/`。前端无路由，因此静态只挂 `GET /{$}` 与 `GET /assets/`，API 404 仍是 JSON 信封、不会被吞成 HTML；`dist/` 缺失时页面请求返回 404。
 
 ---
 
@@ -169,9 +169,9 @@ stream-hub/
 │   └── webui/                      运行时从磁盘 dist/ 提供前端（独立部署，不 embed）
 ├── web/                            Svelte 5 + Vite + TS（pnpm / Biome / Vitest）
 ├── scripts/build.mjs               跨平台一键构建（pnpm build:win / build:amd64 / build:arm64 / build:all）
-├── package/                        【生成】发布产物（已忽略）
-├── Makefile / .github/workflows/ci.yml
-└── go.mod / go.sum / .gitignore / README.md
+├── Makefile                        构建与迁移命令
+├── go.mod / go.sum / README.md
+└── （发布产物统一在工作区根 ../package/，已忽略）
 ```
 
 业务切片按同一模板组织：`model.go`（实体/常量）、`store.go`（Store 接口 + 内存实现）、`dbstore.go`（关系库实现）、`service.go`（业务）、`handler.go`（HTTP）、`register.go`（路由自注册）。模块自己声明鉴权级别，`httprouter` 只做聚合。
@@ -303,7 +303,7 @@ stream-hub/
 - `pnpm build`、`pnpm check`（0 error / 0 warning）、`pnpm lint`、`pnpm test` 全绿（体积与用例数以实际输出为准）。
 - 联调：`http://localhost:5173/` 返回 200；经 Vite proxy 的 `/healthz`、无 token `GET /api/v1/channels` → 401、`login → 改密 → 创建频道` 全通。
 - SSE 经 Vite proxy 立即收到 `retry: 3000` 并实时收到 `channel.created`（证明代理不缓冲长连接）。
-- **独立 dist 发布包**：`pnpm build:all`（或 `build:win` / `build:amd64` / `build:arm64` 分别出单平台）在 `package/<平台>/` 下产出 `stream-hub-<版本>.<日期>/`（含 `stream-hub(.exe)` + `dist/` + `config/`）—— Windows/amd64 独立启动后 `/` 返回页面、`/assets/*.js` 200、`/healthz` 正常、未知 API 路径仍 404 JSON、SSE GET 立即收到 `retry: 3000`；改前端只需替换对应目录里的 `dist/` 无需重编 exe。
+- **独立 dist 发布包**：`pnpm build:all`（或 `build:win` / `build:amd64` / `build:arm64` 分别出单平台）在工作区根 `package/<平台>/` 下产出 `stream-hub-<版本>.<日期>/`（含 `stream-hub(.exe)` + `dist/` + `config/`）—— Windows/amd64 独立启动后 `/` 返回页面、`/assets/*.js` 200、`/healthz` 正常、未知 API 路径仍 404 JSON、SSE GET 立即收到 `retry: 3000`；改前端只需替换对应目录里的 `dist/` 无需重编 exe。
 
 ---
 

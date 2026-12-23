@@ -1,6 +1,6 @@
 # stream-hub
 
-考试行业流媒体分发平台，由**两个独立程序**组成、放在同一个工作区下：
+流媒体分发平台，由**两个独立程序**组成、放在同一个工作区下：
 
 ```
 .
@@ -30,11 +30,11 @@ go run ./cmd/server
 ## 独立打包
 
 ```powershell
-# Go 管理面 → server/package/windows-amd64/stream-hub-<版本>.<日期>/
+# Go 管理面 → package/windows-amd64/stream-hub-<版本>.<日期>/
 cd server && pnpm build:win
 
-# Rust 媒体面 → media-agent/package/windows-amd64/media-agent-<版本>.<日期>/
+# Rust 媒体面 → package/windows-amd64/media-agent-<版本>.<日期>/
 cd ..\media-agent && pnpm build:win
 ```
 
-各自独立编译、独立打包、独立版本，互不依赖构建产物。
+两边产物统一输出到工作区根 `package/<平台>/`，同一个平台目录下能看到两个程序包；各自独立编译、独立打包、独立版本，互不依赖构建产物。
