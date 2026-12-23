@@ -10,8 +10,6 @@
     "build:win": "node scripts/build.mjs --win",
     "build:amd64": "node scripts/build.mjs --amd64",
     "build:arm64": "node scripts/build.mjs --arm64",
-    "build:all": "node scripts/build.mjs --win && node scripts/build.mjs --amd64 --skip-build && node scripts/build.mjs --arm64 --skip-build",
-    "build:server": "node scripts/build.mjs --win --server-only",
-    "build:media": "node scripts/build.mjs --win --media-only"
+    "build:all": "node scripts/build.mjs --win && node scripts/build.mjs --amd64 --skip-build && node scripts/build.mjs --arm64 --skip-build"
   }
 }

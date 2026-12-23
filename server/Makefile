@@ -1,5 +1,5 @@
 # 声明以下为"伪目标"（不对应磁盘文件，每次都执行），避免与同名文件冲突
-.PHONY: build test race vet fmt run migrate smoke clean frontend amd64 arm64 all pkg pkg-server pkg-media
+.PHONY: build test race vet fmt run migrate smoke clean frontend amd64 arm64 all pkg
 
 # 本地编译产物的输出路径（bin/ 已被 .gitignore 忽略）
 BINARY := bin/stream-hub
@@ -70,14 +70,7 @@ arm64:
 # all：一次性出 amd64 + arm64 两个发布包
 all: amd64 arm64
 
-# pkg：一条命令打当前平台（Windows）两个发布包：Go 管理面 + Rust 媒体面。
-#   Rust 在 Linux 交叉编译目标下由 build.mjs 自动跳过；等价于 pnpm build:win。
+# pkg：一条命令打当前平台（Windows）Go 发布包；等价于 pnpm build:win。
+#   媒体代理是独立程序，在 ../../media-agent/ 单独构建与打包。
 pkg:
 	node scripts/build.mjs --win
-
-# pkg-server / pkg-media：只打其中一包，便于单独重打
-pkg-server:
-	node scripts/build.mjs --win --server-only
-
-pkg-media:
-	node scripts/build.mjs --win --media-only

@@ -1,12 +1,13 @@
-# 编译产物
+# 编译产物（不限层级：server/ 与 media-agent/ 下都生效）
 *.exe
-/package/
+package/
 *.dll
 *.so
 *.dylib
 *.test
 *.out
-/bin/
+bin/
+target/
 
 # SQLite 运行产物（数据库文件本身不入库）
 *.db
@@ -18,8 +19,7 @@ stream-hub.db*
 .idea/
 .vscode/
 
-# 构建/运行产物（均可由 pnpm build / pnpm build:all 重新生成，不入库）
-/dist/
-/web/dist/
+# 构建/运行产物（均可重新生成，不入库）
+dist/
 *.log
 .smoke*

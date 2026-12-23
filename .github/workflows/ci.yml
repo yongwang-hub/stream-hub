@@ -13,14 +13,19 @@ jobs:
         with:
           go-version: '1.26'
           cache: true
+          cache-dependency-path: server/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l ./cmd ./internal)"
+        working-directory: server
       - name: build
         run: go build ./...
+        working-directory: server
       - name: vet
         run: go vet ./...
+        working-directory: server
       - name: test
         run: go test ./... -count=1
+        working-directory: server
 
   web:
     runs-on: ubuntu-latest
@@ -33,17 +38,22 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: server/web/pnpm-lock.yaml
       - name: install
         run: pnpm -C web install --frozen-lockfile
+        working-directory: server
       - name: svelte-check
         run: pnpm -C web check
+        working-directory: server
       - name: lint
         run: pnpm -C web lint
+        working-directory: server
       - name: test
         run: pnpm -C web test
+        working-directory: server
       - name: build
         run: pnpm -C web build
+        working-directory: server
 
   contract:
     runs-on: ubuntu-latest
@@ -53,6 +63,7 @@ jobs:
         with:
           go-version: '1.26'
           cache: true
+          cache-dependency-path: server/go.sum
       - uses: pnpm/action-setup@v4
         with:
           version: 10.33.4
@@ -60,10 +71,24 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: server/web/pnpm-lock.yaml
       - name: install
         run: pnpm -C web install --frozen-lockfile
+        working-directory: server
       - name: regenerate openapi spec and types
         run: pnpm -C web openapi
+        working-directory: server
       - name: fail if generated artifacts are stale
-        run: git diff --exit-code -- web/openapi.json web/src/lib/api-schema.d.ts
+        run: git diff --exit-code -- server/web/openapi.json server/web/src/lib/api-schema.d.ts
+
+  media-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: check
+        run: cargo check
+        working-directory: media-agent
+      - name: build
+        run: cargo build --release
+        working-directory: media-agent
